@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>记忆翻牌配对</title>
+<style>
+  :root {
+    --ink: #26343e;
+    --ink-soft: #4c5c64;
+    --paper: #f7f3eb;
+    --clay: #b0765f;
+    --mustard: #c2a36b;
+    --olive: #7f8c6f;
+    --slate: #5d7382;
+    --deep-slate: #2e3d49;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    color: var(--ink);
+    background: #e9e1d4;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 16px 44px;
+    overflow-x: hidden;
+  }
+
+  /* ============================================================
+     背景：四个页面各有一套后现代几何色块（低饱和配色）
+     .scene 固定铺满窗口，具体显示哪套由 body[data-page] 决定
+     ============================================================ */
+  .scene {
+    position: fixed; inset: 0; z-index: 0; overflow: hidden;
+    display: none; pointer-events: none;
+    animation: sceneIn .45s ease;
+  }
+  body[data-page="home"] .scene-home,
+  body[data-page="levels"] .scene-levels,
+  body[data-page="game"] .scene-game,
+  body[data-page="settings"] .scene-settings { display: block; }
+  .scene span { position: absolute; display: block; }
+  @keyframes sceneIn { from { opacity: .4; } to { opacity: 1; } }
+
+  /* --- 首页：暖砂底色 + 陶土红斜矩形 + 灰蓝圆 + 橄榄绿三角 --- */
+  .scene-home { background: #e9e1d4; }
+  .scene-home .h1 {
+    width: 42vw; height: 44vh; left: -10vw; top: -12vh;
+    background: #b0765f; transform: rotate(-8deg); border-radius: 6px; opacity: .92;
+  }
+  .scene-home .h2 {
+    width: 42vw; height: 42vw; right: -12vw; bottom: -14vw;
+    border-radius: 50%; background: #5d7382; opacity: .92;
+  }
+  .scene-home .h3 {
+    width: 26vw; height: 26vw; left: 5vw; bottom: 5vh;
+    background: #c2a36b; clip-path: polygon(0 100%, 100% 100%, 0 0); opacity: .9;
+  }
+  .scene-home .h4 {
+    width: 16vw; height: 58vh; right: 15vw; top: -6vh;
+    background: #7f8c6f; transform: rotate(12deg); opacity: .82;
+  }
+  .scene-home .h5 {
+    width: 11vw; height: 11vw; left: 39vw; top: 14vh;
+    border: 2vw solid #3b4b57; border-radius: 50%; opacity: .42;
+  }
+
+  /* --- 关卡页：灰绿纸色 + 左侧灰蓝斜板 + 芥末黄圆 + 陶土红矩形 --- */
+  .scene-levels { background: #e2e5dc; }
+  .scene-levels .l1 {
+    left: 0; top: 0; width: 34vw; height: 100vh;
+    background: #5e7484; clip-path: polygon(0 0, 100% 0, 52% 100%, 0 100%); opacity: .85;
+  }
+  .scene-levels .l2 {
+    width: 34vw; height: 34vw; right: -8vw; top: -8vw;
+    border-radius: 50%; background: #c2a36b; opacity: .9;
+  }
+  .scene-levels .l3 {
+    width: 28vw; height: 24vh; right: 6vw; bottom: 4vh;
+    background: #b0765f; transform: rotate(-10deg); opacity: .85;
+  }
+  .scene-levels .l4 {
+    width: 20vw; height: 20vw; left: 3vw; bottom: 8vh;
+    background: #7f8c6f; clip-path: polygon(0 0, 100% 100%, 0 100%); opacity: .9;
+  }
+  .scene-levels .l5 {
+    width: 9vw; height: 30vh; left: 27vw; top: 10vh;
+    background: #3b4b57; opacity: .3;
+  }
+
+  /* 四关全通后，在原来背景上叠加的“胜利造型”：两颗星、彩带、月桂弧、礼花碎片 */
+  .scene-levels .win-shape { display: none; }
+  body.all-clear .scene-levels .win-shape { display: block; animation: winShapeIn .6s ease both; }
+  @keyframes winShapeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .scene-levels .w1 {
+    width: 15vw; height: 15vw; min-width: 74px; min-height: 74px;
+    left: 7vw; top: 7vh; background: #c2a36b; transform: rotate(-12deg);
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  }
+  .scene-levels .w2 {
+    width: 10vw; height: 10vw; min-width: 48px; min-height: 48px;
+    right: 9vw; bottom: 12vh; background: #b0765f; transform: rotate(14deg);
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  }
+  .scene-levels .w3 {
+    width: 28vw; height: 6vh; min-height: 34px;
+    left: 2vw; bottom: 26vh; background: #5e7484; transform: rotate(-9deg);
+    clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%);
+  }
+  .scene-levels .w4 {
+    width: 17vw; height: 17vw; min-width: 86px; min-height: 86px;
+    right: 4vw; top: 46vh; border: 1.2vw solid #7f8c6f; border-radius: 50%;
+    border-left-color: transparent; border-bottom-color: transparent;
+    transform: rotate(-28deg); box-sizing: border-box;
+  }
+  .scene-levels .w5 {
+    width: 16px; height: 30px; left: 38vw; top: 11vh;
+    background: #b0765f; border-radius: 3px; transform: rotate(24deg);
+  }
+  .scene-levels .w6 {
+    width: 15px; height: 15px; right: 27vw; top: 25vh;
+    background: #c2a36b; border-radius: 50%;
+  }
+  .scene-levels .w7 {
+    width: 26px; height: 13px; right: 20vw; bottom: 29vh;
+    background: #7f8c6f; border-radius: 3px; transform: rotate(-22deg);
+  }
+  .scene-levels .w8 {
+    width: 12px; height: 12px; left: 21vw; top: 36vh;
+    background: #5e7484; transform: rotate(45deg);
+  }
+
+  /* --- 游戏页：浅纸色 + 灰蓝斜带 + 陶土红大圆 + 芥末黄方块 + 橄榄绿三角 --- */
+  .scene-game { background: #ece5da; }
+  .scene-game .g1 {
+    width: 60vw; height: 20vh; right: -10vw; top: -4vh;
+    background: #536878; transform: rotate(6deg); opacity: .86;
+  }
+  .scene-game .g2 {
+    width: 34vw; height: 34vw; left: -12vw; bottom: -10vw;
+    border-radius: 50%; background: #b0765f; opacity: .86;
+  }
+  .scene-game .g3 {
+    width: 15vw; height: 15vw; right: 8vw; bottom: 10vh;
+    background: #c2a36b; transform: rotate(18deg); opacity: .8; border-radius: 4px;
+  }
+  .scene-game .g4 {
+    width: 20vw; height: 20vw; left: 10vw; top: 12vh;
+    background: #7f8c6f; clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: .5;
+  }
+
+  /* --- 设置页：灰米色 + 鼠尾草绿圆 + 陶土红斜板 + 灰蓝长条 --- */
+  .scene-settings { background: #e6e0d7; }
+  .scene-settings .s1 {
+    width: 40vw; height: 40vw; left: -14vw; top: 18vh;
+    border-radius: 50%; background: #93a089; opacity: .85;
+  }
+  .scene-settings .s2 {
+    width: 44vw; height: 30vh; right: -12vw; top: -6vh;
+    background: #b07a63; clip-path: polygon(0 0, 100% 0, 76% 100%, 0 100%); opacity: .9;
+  }
+  .scene-settings .s3 {
+    width: 38vw; height: 12vh; right: 2vw; bottom: 16vh;
+    background: #566b7a; transform: rotate(-7deg); opacity: .85;
+  }
+  .scene-settings .s4 {
+    width: 16vw; height: 16vw; left: 8vw; bottom: 4vh;
+    background: #c2a36b; clip-path: polygon(0 0, 100% 0, 0 100%); opacity: .9;
+  }
+  .scene-settings .s5 {
+    width: 8vw; height: 8vw; right: 22vw; top: 34vh;
+    border: 1.5vw solid #3b4b57; border-radius: 50%; opacity: .35;
+  }
+
+  /* ============================================================
+     页面容器与公共组件
+     ============================================================ */
+  .app { position: relative; z-index: 1; width: 100%; max-width: 520px; }
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeIn .28s ease; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .btn {
+    border: none; border-radius: 12px; font-size: 17px; padding: 12px 28px;
+    cursor: pointer; font-family: inherit; font-weight: 700;
+    transition: transform .15s, box-shadow .15s, background .15s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary {
+    background: var(--deep-slate); color: #f8f3ea;
+    box-shadow: 0 8px 20px rgba(46,61,73,.28);
+  }
+  .btn-primary:hover { background: #22303a; box-shadow: 0 10px 24px rgba(46,61,73,.36); }
+  .btn-ghost {
+    background: rgba(250,247,241,.72); border: 1px solid rgba(38,52,62,.18);
+    color: var(--ink); font-size: 14px; padding: 8px 13px; border-radius: 10px;
+    cursor: pointer; font-family: inherit; transition: background .15s, border-color .15s;
+  }
+  .btn-ghost:hover { background: #fff; border-color: var(--ink); }
+  .btn-back {
+    background: rgba(250,247,241,.78); border: 1px solid rgba(38,52,62,.16);
+    color: var(--ink-soft); font-size: 14px; padding: 8px 12px; border-radius: 10px;
+    cursor: pointer; font-family: inherit; white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .btn-back:hover { background: #fff; border-color: var(--ink); color: var(--ink); }
+
+  /* ============================================================
+     首页
+     ============================================================ */
+  .home-card {
+    margin-top: 8vh;
+    background: rgba(248,244,236,.88);
+    border: 1px solid rgba(38,52,62,.10);
+    border-radius: 24px;
+    padding: 42px 28px 36px;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(40,50,60,.16);
+    backdrop-filter: blur(2px);
+  }
+  .home-mark { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; }
+  .home-mark span { width: 15px; height: 15px; border-radius: 3px; display: block; }
+  .home-mark .m1 { background: #b0765f; }
+  .home-mark .m2 { background: #c2a36b; transform: rotate(45deg); }
+  .home-mark .m3 { background: #7f8c6f; border-radius: 50%; }
+  .home-mark .m4 { background: #5d7382; }
+  .overline { font-size: 12px; letter-spacing: 4px; font-weight: 700; color: #8a7a68; margin-bottom: 10px; }
+  .home h1 { font-size: 34px; letter-spacing: 1px; margin-bottom: 14px; color: var(--ink); }
+  .home .desc { font-size: 15px; line-height: 1.85; color: var(--ink-soft); margin-bottom: 30px; }
+
+  /* ============================================================
+     关卡选择页
+     ============================================================ */
+  .levels-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 16px; }
+  .levels-header h2 { font-size: 24px; letter-spacing: 1px; }
+  .header-actions { display: flex; gap: 8px; }
+  .all-done {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    background: rgba(255,247,220,.94); color: #7a5b12; border: 1px solid #d8b66a;
+    border-radius: 16px; padding: 16px 14px 14px;
+    text-align: center; margin-bottom: 14px; animation: bounce .45s ease;
+    box-shadow: 0 10px 24px rgba(160,120,40,.12);
+  }
+  .all-done[hidden] { display: none; }
+  .all-done .trophy {
+    font-size: 64px; line-height: 1.05; display: block;
+    animation: trophyFloat 1.8s ease-in-out infinite;
+    filter: drop-shadow(0 6px 8px rgba(120,90,20,.25));
+  }
+  .all-done .all-done-text {
+    font-size: 22px; font-weight: 800; letter-spacing: 1px; color: #6f5312;
+  }
+  .btn-reset {
+    display: none;
+    position: fixed; right: 24px; bottom: 24px; z-index: 20;
+    align-items: center; gap: 6px;
+    background: rgba(250,247,241,.96); border: 1px solid #c9a25a; color: #7a5b12;
+    border-radius: 999px; padding: 11px 20px; font-size: 14px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+    box-shadow: 0 8px 22px rgba(60,50,30,.18);
+    transition: background .15s, color .15s, transform .15s;
+  }
+  .btn-reset:hover { background: #7a5b12; color: #fff7dc; transform: translateY(-2px); }
+  /* 只在“关卡页 + 四关全通”时出现在右下角 */
+  body.all-clear[data-page="levels"] .btn-reset { display: inline-flex; }
+  body.all-clear .level-list { padding-bottom: 76px; }
+  .reset-note {
+    background: rgba(240,246,240,.95); border: 1px solid #b9cfbc; color: #436447;
+    border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: bold;
+    text-align: center; margin-bottom: 14px; animation: fadeIn .25s ease;
+  }
+  .reset-note[hidden] { display: none; }
+  @keyframes trophyFloat {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-5px) rotate(3deg); }
+  }
+  .level-list { display: grid; gap: 12px; }
+  .level-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    width: 100%; text-align: left;
+    background: rgba(250,247,241,.93);
+    border: 1px solid rgba(38,52,62,.12);
+    border-left: 7px solid var(--accent, #5e7484);
+    border-radius: 14px; padding: 16px 18px;
+    cursor: pointer; font-family: inherit;
+    box-shadow: 0 8px 22px rgba(40,50,60,.09);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .level-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(40,50,60,.14); }
+  .level-left { display: flex; flex-direction: column; gap: 4px; }
+  .level-name { font-size: 17px; font-weight: 800; color: var(--ink); }
+  .level-meta { font-size: 13px; color: #7b7a74; }
+  .level-status {
+    font-size: 13px; padding: 5px 10px; border-radius: 999px;
+    background: #ece7de; color: #7b7469; white-space: nowrap;
+  }
+  .level-btn.done { background: rgba(247,251,246,.95); }
+  .level-btn.done .level-status { background: #d9ead9; color: #436447; font-weight: 700; }
+
+  /* ============================================================
+     游戏页
+     ============================================================ */
+  .game-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 14px; }
+  .game-title {
+    font-size: 18px; font-weight: 800;
+    background: rgba(250,247,241,.88); padding: 7px 13px; border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(40,50,60,.08);
+  }
+  .steps {
+    font-size: 14px; color: var(--ink-soft);
+    background: rgba(250,247,241,.88); padding: 8px 13px; border-radius: 10px;
+    white-space: nowrap; box-shadow: 0 4px 12px rgba(40,50,60,.08);
+  }
+  .steps strong { color: var(--ink); font-size: 17px; }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 4), 1fr);
+    gap: 10px;
+    margin: 0 auto;
+  }
+
+  /* 卡片与 3D 翻转 */
+  .card {
+    position: relative; aspect-ratio: 1 / 1; padding: 0; border: none;
+    background: transparent; cursor: pointer; perspective: 600px; font-family: inherit;
+  }
+  .card-inner {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d; transition: transform .45s ease; border-radius: 12px;
+  }
+  .card:hover:not(.flipped):not(.matched) .card-inner { transform: translateY(-3px); }
+  .card.flipped .card-inner,
+  .card.matched .card-inner { transform: rotateY(180deg); }
+  .card-face {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    border-radius: 12px; backface-visibility: hidden; -webkit-backface-visibility: hidden; user-select: none;
+  }
+  .card-back {
+    background: linear-gradient(135deg, #5e7d8f, #466172);
+    color: #f8f3ea; font-size: 26px; font-weight: bold;
+    box-shadow: 0 4px 10px rgba(40,50,60,.20);
+  }
+  /* 四个关卡各用不同的卡片背面配色 */
+  #screenGame[data-level="1"] .card-back { background: linear-gradient(135deg, #5e7d8f, #466172); }
+  #screenGame[data-level="2"] .card-back { background: linear-gradient(135deg, #7f926d, #617653); }
+  #screenGame[data-level="3"] .card-back { background: linear-gradient(135deg, #b98269, #98614b); }
+  #screenGame[data-level="4"] .card-back { background: linear-gradient(135deg, #6a968f, #4c746f); }
+
+  .card-front {
+    background: #fbf8f1; font-size: clamp(26px, 7vw, 42px);
+    transform: rotateY(180deg); box-shadow: 0 4px 10px rgba(40,60,60,.12);
+  }
+
+  /* 配对成功特效：柔和绿 + 弹一下 */
+  .card.matched .card-front {
+    background: #e6efe4; box-shadow: inset 0 0 0 2px #6f9673;
+    animation: cardPop .3s ease;
+  }
+  @keyframes cardPop {
+    0%   { transform: rotateY(180deg) scale(1); }
+    50%  { transform: rotateY(180deg) scale(1.08); }
+    100% { transform: rotateY(180deg) scale(1); }
+  }
+
+  /* 配对失败特效：柔和陶土红 + 抖一下 */
+  .card.wrong .card-front { background: #f3e4de; box-shadow: inset 0 0 0 2px #b46754; }
+  .card.wrong { animation: shake .3s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+
+  .game-tip { margin-top: 16px; text-align: center; font-size: 13px; color: #50606a; }
+  .game-tip strong { color: #8f5a45; font-size: 15px; }
+
+  /* ============================================================
+     设置页
+     ============================================================ */
+  .top-bar { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 18px; }
+  .page-title { font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+  .top-spacer { width: 84px; }
+  .settings-card {
+    background: rgba(250,247,241,.94);
+    border: 1px solid rgba(38,52,62,.10);
+    border-radius: 20px; padding: 26px 22px 22px;
+    box-shadow: 0 18px 44px rgba(40,50,60,.14);
+  }
+  .setting-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .setting-row label { font-size: 17px; font-weight: 800; color: var(--ink); }
+  .setting-value { font-size: 24px; font-weight: 800; color: #8f5a45; font-variant-numeric: tabular-nums; }
+  .setting-desc { font-size: 13.5px; color: var(--ink-soft); line-height: 1.7; margin: 8px 0 20px; }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 8px; border-radius: 999px; outline: none; margin: 6px 0 8px;
+    background: linear-gradient(to right, #b0765f 0%, #b0765f var(--pct, 100%), #d8d0c3 var(--pct, 100%), #d8d0c3 100%);
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--deep-slate); border: 4px solid #f4efe6;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--deep-slate); border: 4px solid #f4efe6;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: pointer;
+  }
+  .range-scale { display: flex; justify-content: space-between; font-size: 12px; color: #8a7f72; margin-bottom: 24px; }
+  .setting-actions { text-align: center; }
+  .save-tip { min-height: 20px; margin-top: 14px; font-size: 13px; color: #4f6f52; text-align: center; }
+  .save-tip.error { color: #985a48; }
+
+  /* ============================================================
+     通关弹层
+     ============================================================ */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(24,32,38,.55);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; z-index: 99;
+  }
+  .overlay.show { opacity: 1; visibility: visible; }
+  .win-box {
+    position: relative;
+    background: var(--paper); border-radius: 20px; padding: 30px 24px; width: 100%; max-width: 320px;
+    text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.24);
+    transform: scale(.9); transition: transform .25s;
+  }
+  .overlay.show .win-box { transform: scale(1); }
+  .win-emoji { font-size: 48px; margin-bottom: 8px; position: relative; z-index: 1; }
+  .overlay.show .win-emoji { animation: partyPop .7s cubic-bezier(.22,1.3,.36,1); }
+  @keyframes partyPop {
+    0% { transform: scale(.4) rotate(-18deg); opacity: 0; }
+    45% { transform: scale(1.35) rotate(10deg); opacity: 1; }
+    70% { transform: scale(1.05) rotate(-5deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+
+  /* 礼炮 🎉 喷出的彩色纸片 */
+  .confetti-layer {
+    position: absolute; left: 50%; top: 48px; width: 0; height: 0;
+    pointer-events: none; z-index: 2;
+  }
+  .confetti-piece {
+    position: absolute; left: 0; top: 0; display: block;
+    width: 8px; height: 13px; opacity: 0; will-change: transform, opacity;
+    animation: confettiBurst var(--dur, 1.2s) cubic-bezier(.16,.8,.36,1) var(--delay, 0s) forwards;
+  }
+  @keyframes confettiBurst {
+    0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(.4); }
+    10% { opacity: 1; }
+    55% { opacity: 1; transform: translate(calc(var(--dx) * .9), var(--dy)) rotate(calc(var(--rot) * .65)) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 150px)) rotate(var(--rot)) scale(.85); }
+  }
+  @keyframes bounce {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+  }
+  .win-box h2 { font-size: 22px; margin-bottom: 10px; color: var(--ink); }
+  .win-box p { font-size: 15px; color: var(--ink-soft); margin-bottom: 22px; }
+</style>
+</head>
+<body data-page="home">
+
+<!-- 四套页面背景 -->
+<div class="scene scene-home" aria-hidden="true">
+  <span class="h1"></span><span class="h2"></span><span class="h3"></span><span class="h4"></span><span class="h5"></span>
+</div>
+<div class="scene scene-levels" aria-hidden="true">
+  <span class="l1"></span><span class="l2"></span><span class="l3"></span><span class="l4"></span><span class="l5"></span>
+  <!-- 四关全通后才出现的“胜利主题”造型：星星、彩带、月桂弧、礼花碎片 -->
+  <span class="win-shape w1"></span>
+  <span class="win-shape w2"></span>
+  <span class="win-shape w3"></span>
+  <span class="win-shape w4"></span>
+  <span class="win-shape w5"></span>
+  <span class="win-shape w6"></span>
+  <span class="win-shape w7"></span>
+  <span class="win-shape w8"></span>
+</div>
+<div class="scene scene-game" aria-hidden="true">
+  <span class="g1"></span><span class="g2"></span><span class="g3"></span><span class="g4"></span>
+</div>
+<div class="scene scene-settings" aria-hidden="true">
+  <span class="s1"></span><span class="s2"></span><span class="s3"></span><span class="s4"></span><span class="s5"></span>
+</div>
+
+<div class="app">
+
+  <!-- 首页 -->
+  <section class="screen active" id="screenHome">
+    <div class="home home-card">
+      <div class="home-mark"><span class="m1"></span><span class="m2"></span><span class="m3"></span><span class="m4"></span></div>
+      <div class="overline">MEMORY · FLIP · MATCH</div>
+      <h1>记忆翻牌配对</h1>
+      <p class="desc">翻开两张卡片，图案相同就留下来；不同则稍等片刻自动翻回。<br>四个关卡全部通关，成为记忆大师！</p>
+      <button class="btn btn-primary" id="startBtn">开始游戏</button>
+    </div>
+  </section>
+
+  <!-- 关卡选择页 -->
+  <section class="screen" id="screenLevels">
+    <div class="levels-header">
+      <h2>选择关卡</h2>
+      <div class="header-actions">
+        <button class="btn-ghost" id="settingsBtn">⚙ 设置</button>
+        <button class="btn-ghost" id="levelsHomeBtn">返回首页</button>
+      </div>
+    </div>
+    <div class="reset-note" id="resetNote" hidden>已重置：四关进度已清空，重新开始挑战吧。</div>
+    <div class="all-done" id="allDone" hidden>
+      <span class="trophy" aria-hidden="true">🏆</span>
+      <span class="all-done-text">恭喜全部通关！</span>
+    </div>
+    <button type="button" class="btn-reset" id="resetGameBtn">↺ 重置游戏</button>
+    <div class="level-list" id="levelList"></div>
+  </section>
+
+  <!-- 游戏页 -->
+  <section class="screen" id="screenGame" data-level="1">
+    <div class="game-top">
+      <button class="btn-back" id="backBtn">← 返回关卡</button>
+      <div class="game-title" id="gameTitle">第 1 关</div>
+      <div class="steps">步数 <strong id="stepsText">0</strong></div>
+    </div>
+    <div class="board" id="board"></div>
+    <div class="game-tip">两张不同：<strong id="delayText">2.0</strong> 秒后翻回（可在关卡页“设置”里调整）</div>
+  </section>
+
+  <!-- 设置页 -->
+  <section class="screen" id="screenSettings">
+    <div class="top-bar">
+      <button class="btn-back" id="settingsBackBtn">← 返回关卡</button>
+      <div class="page-title">游戏设置</div>
+      <span class="top-spacer"></span>
+    </div>
+    <div class="settings-card">
+      <div class="setting-row">
+        <label for="delayRange">翻回时间</label>
+        <span class="setting-value" id="delayValue">2.0 秒</span>
+      </div>
+      <p class="setting-desc">两张卡片图案不同时，翻开后会停留多久再自动翻回。可调范围 0.5–2.0 秒，每次 0.1 秒。</p>
+      <input type="range" id="delayRange" min="0.5" max="2" step="0.1" value="2">
+      <div class="range-scale"><span>0.5 秒</span><span>2.0 秒</span></div>
+      <div class="setting-actions">
+        <button class="btn btn-primary" id="saveSettingsBtn">保存设置</button>
+      </div>
+      <div class="save-tip" id="saveTip" role="status"></div>
+    </div>
+  </section>
+
+  <!-- 通关弹层 -->
+  <div class="overlay" id="winOverlay">
+    <div class="win-box">
+      <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+      <div class="win-emoji" id="winEmoji">🎉</div>
+      <h2>恭喜通关！</h2>
+      <p id="winText">第 1 关完成，共用 0 步</p>
+      <button class="btn btn-primary" id="winBackBtn">返回关卡选择</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ==================== 1. 关卡配置 ====================
+  // 每关的列数、行数、图案对、主题色；图案用 emoji，不需要外部图片
+  var LEVELS = [
+    { name: '第 1 关', cols: 2, rows: 2, pairs: ['🍎', '🍇'], accent: '#5e7d8f' },
+    { name: '第 2 关', cols: 3, rows: 2, pairs: ['🍎', '🍇', '🍉'], accent: '#7f926d' },
+    { name: '第 3 关', cols: 4, rows: 3, pairs: ['🍎', '🍇', '🍉', '🍓', '🍒', '🍑'], accent: '#b98269' },
+    { name: '第 4 关', cols: 4, rows: 4, pairs: ['🍎', '🍇', '🍉', '🍓', '🍒', '🍑', '🥝', '🍍'], accent: '#6a968f' }
+  ];
+  var STORAGE_KEY = 'memoryFlip.progress';     // 通关进度
+  var DELAY_KEY = 'memoryFlip.flipDelay';      // 翻回时间设置
+
+  // ==================== 2. 页面元素 ====================
+  var startBtn = document.getElementById('startBtn');
+  var levelsHomeBtn = document.getElementById('levelsHomeBtn');
+  var settingsBtn = document.getElementById('settingsBtn');
+  var levelList = document.getElementById('levelList');
+  var allDone = document.getElementById('allDone');
+  var resetGameBtn = document.getElementById('resetGameBtn');
+  var resetNote = document.getElementById('resetNote');
+  var resetNoteTimer = null;
+  var backBtn = document.getElementById('backBtn');
+  var gameTitle = document.getElementById('gameTitle');
+  var stepsText = document.getElementById('stepsText');
+  var board = document.getElementById('board');
+  var screenGame = document.getElementById('screenGame');
+  var delayText = document.getElementById('delayText');
+  var winOverlay = document.getElementById('winOverlay');
+  var winText = document.getElementById('winText');
+  var winBackBtn = document.getElementById('winBackBtn');
+  var confettiLayer = document.getElementById('confettiLayer');
+  var settingsBackBtn = document.getElementById('settingsBackBtn');
+  var delayRange = document.getElementById('delayRange');
+  var delayValue = document.getElementById('delayValue');
+  var saveSettingsBtn = document.getElementById('saveSettingsBtn');
+  var saveTip = document.getElementById('saveTip');
+
+  // ==================== 3. 全局状态 ====================
+  var completed = [false, false, false, false]; // 四关是否已通关
+  var currentLevel = 0;   // 当前关卡序号（0~3）
+  var flag = 0;           // 本轮已翻开的张数：0 / 1 / 2
+  var firstCard = null;   // 第一张翻开的卡片
+  var lock = false;       // 翻牌锁：两张不同、等待翻回期间为 true
+  var flipTimer = null;   // “两张不同”时延迟翻回的定时器
+  var winTimer = null;    // 通关后延迟弹出恭喜界面的定时器
+  var steps = 0;          // 步数：每翻两张算 1 步
+  var matchedPairs = 0;   // 已配对的组数
+  var flipDelay = 2.0;    // 翻回时间（秒），默认 2.0
+
+  // ==================== 4. 页面切换 ====================
+  // 三个页面都是 .screen，谁有 active 谁显示；
+  // 同时改 body 的 data-page，CSS 就会换出对应的几何背景。
+  var PAGE_NAME = {
+    screenHome: 'home',
+    screenLevels: 'levels',
+    screenGame: 'game',
+    screenSettings: 'settings'
+  };
+  function showScreen(id) {
+    var screens = document.querySelectorAll('.screen');
+    for (var i = 0; i < screens.length; i++) {
+      screens[i].classList.remove('active');
+    }
+    document.getElementById(id).classList.add('active');
+    document.body.dataset.page = PAGE_NAME[id] || 'home';
+  }
+
+  // ==================== 5. 进度与设置存储 ====================
+  function loadProgress() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length === 4) {
+        for (var i = 0; i < 4; i++) completed[i] = arr[i] === true;
+      }
+    } catch (e) {
+      // 读取失败就当作没有进度
+    }
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(completed));
+    } catch (e) {
+      // 存储不可用时不影响游戏进行
+    }
+  }
+
+  // 把秒数保留一位小数
+  function roundDelay(n) {
+    return Math.round(n * 10) / 10;
+  }
+
+  // 滑块已选部分填陶土色
+  function updateSliderFill() {
+    var min = parseFloat(delayRange.min);
+    var max = parseFloat(delayRange.max);
+    var pct = ((parseFloat(delayRange.value) - min) / (max - min)) * 100;
+    delayRange.style.setProperty('--pct', pct + '%');
+  }
+
+  // 让设置页的滑块、数值和游戏页提示都跟 flipDelay 一致
+  function syncSettingsUI() {
+    delayRange.value = flipDelay.toFixed(1);
+    delayValue.textContent = flipDelay.toFixed(1) + ' 秒';
+    delayText.textContent = flipDelay.toFixed(1);
+    updateSliderFill();
+  }
+
+  // 页面打开时读取上次保存的翻回时间
+  function loadSettings() {
+    try {
+      var raw = localStorage.getItem(DELAY_KEY);
+      if (raw !== null) {
+        var n = parseFloat(raw);
+        // 只接受 0.5~2.0 之间的合法值，其余一律用默认 2.0
+        if (!isNaN(n) && n >= 0.5 && n <= 2) flipDelay = roundDelay(n);
+      }
+    } catch (e) {
+      // 读取失败就用默认 2.0
+    }
+    syncSettingsUI();
+  }
+
+  // ==================== 6. 渲染关卡选择页 ====================
+  function renderLevels() {
+    levelList.innerHTML = '';
+    for (var i = 0; i < LEVELS.length; i++) {
+      (function (index) {
+        var cfg = LEVELS[index];
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'level-btn' + (completed[index] ? ' done' : '');
+        btn.style.setProperty('--accent', cfg.accent);
+        btn.innerHTML =
+          '<span class="level-left">' +
+            '<span class="level-name">' + cfg.name + '</span>' +
+            '<span class="level-meta">' + cfg.cols + '×' + cfg.rows + ' · ' + cfg.pairs.length + ' 对图案</span>' +
+          '</span>' +
+          '<span class="level-status">' + (completed[index] ? '已通关' : '未通关') + '</span>';
+        btn.addEventListener('click', function () { startLevel(index); });
+        levelList.appendChild(btn);
+      })(i);
+    }
+    // 四关都通关才显示“恭喜全部通关”，并在关卡背景上叠加胜利造型
+    var allClear = completed[0] && completed[1] && completed[2] && completed[3];
+    allDone.hidden = !allClear;
+    document.body.classList.toggle('all-clear', allClear);
+  }
+
+  // ==================== 7. 洗牌 ====================
+  // Fisher–Yates 洗牌：从后往前，每张牌和它前面（含自己）的随机一张交换
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var temp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = temp;
+    }
+    return arr;
+  }
+
+  // 清掉本关还没执行完的定时器，并把翻牌状态归零
+  function clearLevelTimers() {
+    if (flipTimer !== null) { clearTimeout(flipTimer); flipTimer = null; }
+    if (winTimer !== null) { clearTimeout(winTimer); winTimer = null; }
+    lock = false;
+    flag = 0;
+    firstCard = null;
+  }
+
+  // ==================== 8. 开始某一关 ====================
+  function startLevel(index) {
+    clearLevelTimers();
+    currentLevel = index;
+    var cfg = LEVELS[index];
+
+    steps = 0;
+    matchedPairs = 0;
+    winOverlay.classList.remove('show');
+    gameTitle.textContent = cfg.name;
+    stepsText.textContent = '0';
+    screenGame.dataset.level = String(index + 1); // 让这一关的卡片背面换配色
+
+    // 生成牌堆：每个图案放两张，然后洗牌
+    var deck = [];
+    for (var p = 0; p < cfg.pairs.length; p++) {
+      deck.push(cfg.pairs[p]);
+      deck.push(cfg.pairs[p]);
+    }
+    shuffle(deck);
+
+    // 生成卡片按钮
+    board.innerHTML = '';
+    board.style.setProperty('--cols', cfg.cols);
+    board.style.maxWidth = (cfg.cols * 92) + 'px';
+    for (var i = 0; i < deck.length; i++) {
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'card';
+      card.dataset.pattern = deck[i]; // 把图案记录在卡片身上，方便比较
+      card.innerHTML =
+        '<div class="card-inner">' +
+          '<div class="card-face card-back">?</div>' +
+          '<div class="card-face card-front">' + deck[i] + '</div>' +
+        '</div>';
+      card.addEventListener('click', function () { onCardClick(this); });
+      board.appendChild(card);
+    }
+
+    showScreen('screenGame');
+  }
+
+  // ==================== 9. 翻牌核心逻辑 ====================
+  function onCardClick(card) {
+    // 两张不同、正在等翻回期间，不能点第三张
+    if (lock) return;
+    // 已经翻开或已经配对的卡片，再点无效（同一张连点两次也只算一张）
+    if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
+
+    card.classList.add('flipped'); // 加这个类，CSS 就把卡片翻到正面
+    flag += 1;
+
+    if (flag === 1) {
+      // 第一张：先记下来
+      firstCard = card;
+      return;
+    }
+
+    if (flag === 2) {
+      // 第二张：算一步
+      steps += 1;
+      stepsText.textContent = steps;
+
+      if (firstCard.dataset.pattern === card.dataset.pattern) {
+        // ---- 两张相同：保留正面，标记已配对，不能再点 ----
+        firstCard.classList.add('matched');
+        card.classList.add('matched');
+        matchedPairs += 1;
+
+        flag = 0;       // 清零，开始下一轮
+        firstCard = null;
+
+        // 判断是否全部配对完成
+        if (matchedPairs === LEVELS[currentLevel].pairs.length) {
+          completed[currentLevel] = true; // 立刻记进度（刷新也不会丢）
+          saveProgress();
+          winTimer = setTimeout(function () {
+            winTimer = null;
+            winText.textContent = LEVELS[currentLevel].name + ' 完成，共用 ' + steps + ' 步';
+            launchConfetti();               // 每次弹出恭喜界面都重新喷一次礼花
+            winOverlay.classList.add('show');
+          }, 500);
+        }
+      } else {
+        // ---- 两张不同：上锁，到时间后翻回 ----
+        lock = true;
+        firstCard.classList.add('wrong');
+        card.classList.add('wrong');
+
+        var a = firstCard; // 先把这两张存起来，等会儿还要用
+        var b = card;
+
+        flipTimer = setTimeout(function () {
+          a.classList.remove('flipped', 'wrong');
+          b.classList.remove('flipped', 'wrong');
+          flipTimer = null;
+          flag = 0;       // 清零重新计数
+          firstCard = null;
+          lock = false;   // 解锁，允许继续点牌
+        }, flipDelay * 1000); // 用设置里保存的秒数
+      }
+    }
+  }
+
+  // ==================== 10. 礼炮特效 ====================
+  // 在 🎉 的位置生成几十片彩色纸屑，朝上方扇形喷出再落下
+  function launchConfetti() {
+    if (!confettiLayer) return;
+    confettiLayer.innerHTML = '';   // 先清掉上一次的纸片
+    var colors = ['#b0765f', '#c2a36b', '#7f8c6f', '#5d7382', '#93a089', '#d8b66a', '#98614b', '#6a968f'];
+    var count = 32;
+    for (var i = 0; i < count; i++) {
+      var piece = document.createElement('span');
+      piece.className = 'confetti-piece';
+      piece.style.background = colors[i % colors.length];
+
+      // 随机形状：圆点 / 三角形 / 小长条
+      var w = 6 + Math.floor(Math.random() * 5);
+      var h = 10 + Math.floor(Math.random() * 6);
+      piece.style.width = w + 'px';
+      piece.style.height = h + 'px';
+      if (i % 4 === 0) {
+        piece.style.borderRadius = '50%';
+      } else if (i % 4 === 1) {
+        piece.style.clipPath = 'polygon(50% 0, 100% 100%, 0 100%)';
+      } else if (i % 4 === 2) {
+        piece.style.borderRadius = '2px';
+      }
+
+      // 以正上方为中线，向左右展开一个扇形
+      var angle = (-160 + Math.random() * 140) * Math.PI / 180;
+      var dist = 70 + Math.random() * 90;
+      var dx = Math.cos(angle) * dist;
+      var dy = Math.sin(angle) * dist - 30;   // 整体再往上抬一点，形成“喷出”
+
+      piece.style.setProperty('--dx', dx.toFixed(1) + 'px');
+      piece.style.setProperty('--dy', dy.toFixed(1) + 'px');
+      piece.style.setProperty('--rot', (Math.random() * 540 - 270).toFixed(0) + 'deg');
+      piece.style.setProperty('--dur', (1.05 + Math.random() * 0.55).toFixed(2) + 's');
+      piece.style.setProperty('--delay', (Math.random() * 0.12).toFixed(2) + 's');
+      piece.style.left = (Math.random() * 10 - 5).toFixed(1) + 'px';
+
+      confettiLayer.appendChild(piece);
+    }
+  }
+
+  // ==================== 11. 事件绑定 ====================
+  startBtn.addEventListener('click', function () {
+    renderLevels();
+    showScreen('screenLevels');
+  });
+
+  levelsHomeBtn.addEventListener('click', function () {
+    showScreen('screenHome');
+  });
+
+  // 打开设置：先显示当前已保存的值
+  settingsBtn.addEventListener('click', function () {
+    syncSettingsUI();
+    saveTip.textContent = '';
+    saveTip.classList.remove('error');
+    showScreen('screenSettings');
+  });
+
+  settingsBackBtn.addEventListener('click', function () {
+    renderLevels();
+    showScreen('screenLevels');
+  });
+
+  // 拖动滑块：只改预览数字，不保存
+  delayRange.addEventListener('input', function () {
+    var v = roundDelay(parseFloat(delayRange.value));
+    delayValue.textContent = v.toFixed(1) + ' 秒';
+    updateSliderFill();
+    saveTip.textContent = '';
+    saveTip.classList.remove('error');
+  });
+
+  // 点保存：写入 flipDelay 并存到 localStorage
+  saveSettingsBtn.addEventListener('click', function () {
+    var v = roundDelay(parseFloat(delayRange.value));
+    if (isNaN(v) || v < 0.5 || v > 2) v = 2.0;
+    flipDelay = v;
+    try {
+      localStorage.setItem(DELAY_KEY, flipDelay.toFixed(1));
+      saveTip.classList.remove('error');
+      saveTip.textContent = '已保存：两张不同将在 ' + flipDelay.toFixed(1) + ' 秒后翻回';
+    } catch (e) {
+      saveTip.classList.add('error');
+      saveTip.textContent = '已应用，但本地存储不可用：刷新后会恢复为 2.0 秒';
+    }
+    syncSettingsUI();
+  });
+
+  // 在“全部通关”页面点“重置游戏”：清空四关进度，回到通关前（未通关）的状态
+  resetGameBtn.addEventListener('click', function () {
+    clearLevelTimers();
+    winOverlay.classList.remove('show');
+    completed = [false, false, false, false];   // 四关全部变回未通关
+    try {
+      localStorage.removeItem(STORAGE_KEY);     // 清掉本地保存的通关进度
+    } catch (e) {
+      // 本地存储不可用也不影响界面重置
+    }
+    renderLevels();                             // 隐藏过关横幅与胜利造型，四关图标变回“未通关”
+    showResetNote();
+  });
+
+  function showResetNote() {
+    resetNote.hidden = false;
+    if (resetNoteTimer !== null) clearTimeout(resetNoteTimer);
+    resetNoteTimer = setTimeout(function () {
+      resetNote.hidden = true;
+      resetNoteTimer = null;
+    }, 2600);
+  }
+
+  backBtn.addEventListener('click', function () {
+    clearLevelTimers();           // 防止返回后旧定时器还在翻牌
+    winOverlay.classList.remove('show');
+    renderLevels();               // 重新渲染，已通关的关卡会显示“已通关”
+    showScreen('screenLevels');
+  });
+
+  winBackBtn.addEventListener('click', function () {
+    clearLevelTimers();
+    winOverlay.classList.remove('show');
+    renderLevels();
+    showScreen('screenLevels');
+  });
+
+  // ==================== 12. 初始化 ====================
+  loadProgress();   // 先读上次的通关进度
+  loadSettings();   // 读上次保存的翻回时间
+  renderLevels();   // 把关卡列表准备好
+</script>
+</body>
+</html>
